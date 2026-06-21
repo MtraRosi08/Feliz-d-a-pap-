@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Feliz día Papá 💚</title>
+<meta name="description" content="Un mensaje especial con cariño para ti, Papá.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%9A%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  .player-wrap{
+    min-height:100svh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    padding:28px 18px;
+    gap:16px;
+  }
+  .player-card{width:100%; max-width:400px;}
+  .footer-credit{margin:0; font-size:12px;}
+</style>
+</head>
+<body>
+
+<main class="player-wrap">
+  <div class="player-card card" id="playerCard">
+    <div class="eyebrow"><span>🎵</span><span>MENSAJE ESPECIAL PARA PAPÁ</span></div>
+
+    <div class="cover" id="cover"></div>
+
+    <h1 class="title" style="margin-top:18px;">Feliz día Papá 💚</h1>
+    <p class="subtitle">CON CARIÑO PARA TI PAPÁ 💚</p>
+    <p class="muted" id="fromLine">De parte de: <strong id="nombreText" style="color:var(--text);">—</strong></p>
+
+    <div class="transport">
+      <button class="play-btn" id="playBtn" aria-label="Reproducir"></button>
+      <div class="status-row">
+        <span class="eq" id="eq"><span></span><span></span><span></span></span>
+        <span class="muted" id="statusText">Toca play para escuchar</span>
+      </div>
+    </div>
+
+    <div class="progress-wrap">
+      <span class="time" id="curTime">0:00</span>
+      <div class="progress" id="progress"><div class="progress-fill" id="progressFill"></div></div>
+      <span class="time" id="durTime">0:00</span>
+    </div>
+
+    <a href="#" id="fallbackLink" class="fallback-link" target="_blank" rel="noopener" style="display:none;">¿No se reproduce? Ábrelo directo en Drive ↗</a>
+  </div>
+  <p class="footer-credit muted">Hecho con 💚 por la maestra</p>
+</main>
+
+<audio id="audio" preload="metadata"></audio>
+
+<script src="utils.js"></script>
+<script>
+  const params = new URLSearchParams(location.search);
+  const nombre = (params.get('nombre') || '').trim();
+  const audioParam = (params.get('audio') || '').trim();
+
+  const playerCard = document.getElementById('playerCard');
+  const cover = document.getElementById('cover');
+  const nombreText = document.getElementById('nombreText');
+  const audio = document.getElementById('audio');
+  const playBtn = document.getElementById('playBtn');
+  const statusText = document.getElementById('statusText');
+  const eq = document.getElementById('eq');
+  const progress = document.getElementById('progress');
+  const progressFill = document.getElementById('progressFill');
+  const curTime = document.getElementById('curTime');
+  const durTime = document.getElementById('durTime');
+  const fallbackLink = document.getElementById('fallbackLink');
+
+  const playIcon = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`;
+  const pauseIcon = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>`;
+  playBtn.innerHTML = playIcon;
+
+  if (!nombre || !audioParam) {
+    playerCard.innerHTML = `
+      <div class="eyebrow"><span>⚠️</span><span>LLAVERO SIN AUDIO</span></div>
+      <h1 class="title">Este código aún no tiene mensaje</h1>
+      <p class="muted">Pide a la maestra que genere de nuevo tu código QR con tu nombre y tu audio.</p>
+    `;
+  } else {
+    nombreText.textContent = nombre;
+    document.title = `Feliz día Papá 💚 — ${nombre}`;
+    cover.style.background = coverGradient(nombre);
+    fallbackLink.href = audioParam;
+    fallbackLink.style.display = 'inline-block';
+
+    const directSrc = driveDirectLink(audioParam);
+    if (directSrc) {
+      audio.src = directSrc;
+    } else {
+      statusText.textContent = 'No se pudo leer el enlace de audio';
+    }
+
+    playBtn.addEventListener('click', () => {
+      if (audio.paused) {
+        audio.play().catch(() => {
+          statusText.textContent = 'No se pudo reproducir. Usa el enlace de Drive ↓';
+        });
+      } else {
+        audio.pause();
+      }
+    });
+
+    audio.addEventListener('play', () => {
+      playBtn.innerHTML = pauseIcon;
+      cover.classList.add('playing');
+      eq.classList.add('playing');
+      statusText.textContent = 'Reproduciendo';
+    });
+    audio.addEventListener('pause', () => {
+      playBtn.innerHTML = playIcon;
+      cover.classList.remove('playing');
+      eq.classList.remove('playing');
+      statusText.textContent = 'En pausa';
+    });
+    audio.addEventListener('ended', () => {
+      playBtn.innerHTML = playIcon;
+      cover.classList.remove('playing');
+      eq.classList.remove('playing');
+      statusText.textContent = 'Toca play para escuchar de nuevo';
+      progressFill.style.width = '0%';
+      curTime.textContent = '0:00';
+    });
+    audio.addEventListener('loadedmetadata', () => {
+      durTime.textContent = formatTime(audio.duration);
+    });
+    audio.addEventListener('timeupdate', () => {
+      if (audio.duration) {
+        progressFill.style.width = (audio.currentTime / audio.duration * 100) + '%';
+        curTime.textContent = formatTime(audio.currentTime);
+      }
+    });
+    audio.addEventListener('error', () => {
+      statusText.textContent = 'No se pudo cargar el audio. Usa el enlace de Drive ↓';
+    });
+
+    progress.addEventListener('click', (e) => {
+      if (!audio.duration) return;
+      const rect = progress.getBoundingClientRect();
+      const pct = (e.clientX - rect.left) / rect.width;
+      audio.currentTime = pct * audio.duration;
+    });
+  }
+</script>
+</body>
+</html>
